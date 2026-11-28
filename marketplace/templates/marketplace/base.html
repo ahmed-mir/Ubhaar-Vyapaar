@@ -241,16 +241,14 @@
                                     <span class="account-menu-summary-role">{{ user.get_role_display }}</span>
                                 </div>
                                 <a class="account-menu-item{% if current_url == 'buyer_dashboard' or current_url == 'manufacturer_dashboard' %} account-menu-item-active{% endif %}"
-                                   href="{% if user.role == 'BUYER' %}{% url 'buyer_dashboard' %}{% else %}{% url 'manufacturer_dashboard' %}{% endif %}"
-                                   {% if current_url == 'buyer_dashboard' or current_url == 'manufacturer_dashboard' %}aria-current="page"{% endif %}>
+                                   href="{% if user.role == 'BUYER' %}{% url 'buyer_dashboard' %}{% else %}{% url 'manufacturer_dashboard' %}{% endif %}">
                                     Dashboard
                                 </a>
                                 {% if user.role == 'BUYER' %}
-                                    <a class="account-menu-item" href="{% url 'saved_listings' %}">Saved listings</a>
+                                    <a class="account-menu-item{% if current_url == 'saved_listings' %} account-menu-item-active{% endif %}" href="{% url 'saved_listings' %}">Saved listings</a>
                                 {% else %}
                                     <a class="account-menu-item{% if current_url == 'my_listings' or current_url == 'create_listing' or current_url == 'edit_listing' %} account-menu-item-active{% endif %}"
-                                       href="{% url 'my_listings' %}"
-                                       {% if current_url == 'my_listings' or current_url == 'create_listing' or current_url == 'edit_listing' %}aria-current="page"{% endif %}>
+                                       href="{% url 'my_listings' %}">
                                         Listings
                                     </a>
                                 {% endif %}
@@ -273,11 +271,11 @@
 
                     {% else %}
 
-                        <a class="nav-link{% if current_url == 'login' %} nav-link-active{% endif %}" href="{% url 'login' %}">
+                        <a class="nav-link{% if current_url == 'login' %} nav-link-active{% endif %}" href="{% url 'login' %}" {% if current_url == 'login' %}aria-current="page"{% endif %}>
                             Log in
                         </a>
 
-                        <a class="button button-primary nav-cta{% if current_url == 'get_started' %} nav-link-active{% endif %}" href="{% url 'get_started' %}">
+                        <a class="button button-primary nav-cta{% if current_url == 'get_started' %} nav-link-active{% endif %}" href="{% url 'get_started' %}" {% if current_url == 'get_started' %}aria-current="page"{% endif %}>
                             Create account
                         </a>
 
@@ -565,6 +563,13 @@
             const cookieStatusMessage = document.querySelector("[data-cookie-preference-message]");
             let cookieStatusTimer = null;
             let consentReturnFocus = null;
+
+            const authMain = document.querySelector(".auth-page-main");
+            const authForm = authMain && authMain.querySelector("form.auth-form");
+            if (cookieStatus && authMain && authForm) {
+                authMain.insertBefore(cookieStatus, authForm);
+                cookieStatus.classList.add("cookie-preference-toast--inline");
+            }
 
             const focusMainContent = function () {
                 const mainContent = document.querySelector("#main-content");

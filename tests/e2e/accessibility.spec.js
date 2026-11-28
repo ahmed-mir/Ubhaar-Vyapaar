@@ -1,4 +1,6 @@
 const { test, expect } = require("@playwright/test");
+const fs = require("node:fs");
+const path = require("node:path");
 
 test.describe("accessibility and keyboard UX", () => {
   test("mobile navigation opens, closes, and returns focus with keyboard", async ({ page }) => {
@@ -17,12 +19,46 @@ test.describe("accessibility and keyboard UX", () => {
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(toggle).toHaveAccessibleName(/close main navigation/i);
     await expect(page.getByRole("navigation", { name: /main navigation/i })).toBeVisible();
+    const nav = page.locator("#site-navigation");
+    await expect(nav).not.toHaveJSProperty("inert", true);
+    expect(await nav.evaluate((element) => getComputedStyle(element).backgroundColor)).toMatch(/^rgb\(/);
+    const screenshotDir = path.join(process.cwd(), "phase8h-screenshots");
+    fs.mkdirSync(screenshotDir, { recursive: true });
+    await page.screenshot({ path: path.join(screenshotDir, "mobile-navigation-open-390.png"), fullPage: true });
 
     await page.keyboard.press("Escape");
 
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(toggle).toHaveAccessibleName(/open main navigation/i);
     await expect(toggle).toBeFocused();
+    await expect(nav).toHaveJSProperty("inert", true);
+  });
+
+  test("cookie confirmation is in the signup flow and dismissible by keyboard", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto("/accounts/register/");
+
+    await page.getByRole("button", { name: /reject analytics/i }).click();
+    const confirmation = page.locator("#cookie-preference-status");
+    await expect(confirmation).toBeVisible();
+    await expect(confirmation).toHaveClass(/cookie-preference-toast--inline/);
+    expect(await confirmation.evaluate((element) => getComputedStyle(element).position)).toBe("static");
+
+    const overlapsForm = await page.evaluate(() => {
+      const status = document.querySelector("#cookie-preference-status").getBoundingClientRect();
+      const form = document.querySelector("form.auth-form").getBoundingClientRect();
+      return status.bottom > form.top && status.top < form.bottom;
+    });
+    expect(overlapsForm).toBe(false);
+
+    const screenshotDir = path.join(process.cwd(), "phase8h-screenshots");
+    fs.mkdirSync(screenshotDir, { recursive: true });
+    await page.screenshot({ path: path.join(screenshotDir, "cookie-confirmation-390.png"), fullPage: true });
+
+    const dismiss = confirmation.getByRole("button", { name: /dismiss cookie confirmation/i });
+    await dismiss.focus();
+    await page.keyboard.press("Enter");
+    await expect(confirmation).toBeHidden();
   });
 
   test("registration errors are associated with invalid fields", async ({ page }) => {

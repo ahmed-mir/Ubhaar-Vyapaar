@@ -3,6 +3,21 @@ const fs = require("fs");
 const path = require("path");
 
 const widths = [320, 360, 390, 768, 1024, 1280, 1440];
+const phase8Widths = new Set([320, 390, 768, 1024, 1440]);
+const phase8ScreenshotPages = new Set([
+  "landing",
+  "marketplace",
+  "search-results",
+  "empty-results",
+  "listing-detail",
+  "login",
+  "buyer-registration",
+  "manufacturer-registration",
+  "help",
+  "privacy-policy",
+  "terms",
+  "contact"
+]);
 const pages = [
   ["landing", "/"],
   ["marketplace", "/marketplace/"],
@@ -41,6 +56,8 @@ test.describe("public visual QA", () => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       const output = path.join("test-results", "visual-qa", String(width));
       fs.mkdirSync(output, { recursive: true });
+      const phase8Output = path.join(process.cwd(), "phase8h-screenshots");
+      fs.mkdirSync(phase8Output, { recursive: true });
 
       await page.goto("/marketplace/");
       const reject = page.getByRole("button", { name: /reject analytics/i });
@@ -105,6 +122,12 @@ test.describe("public visual QA", () => {
         });
         findings.push(...issues.map((issue) => `${name}: ${issue}`));
         await page.screenshot({ path: path.join(output, `${name}.png`), fullPage: true });
+        if (phase8Widths.has(width) && phase8ScreenshotPages.has(name)) {
+          await page.screenshot({
+            path: path.join(phase8Output, `${name}-${width}.png`),
+            fullPage: true
+          });
+        }
       }
 
       expect(findings).toEqual([]);

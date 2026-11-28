@@ -6166,6 +6166,14 @@ textarea {
     box-shadow: var(--shadow-md);
 }
 
+.cookie-preference-toast--inline {
+    position: static;
+    width: 100%;
+    max-width: 520px;
+    margin: 0 0 var(--space-3);
+    box-shadow: var(--shadow-sm);
+}
+
 .cookie-preference-toast[hidden] {
     display: none;
 }

@@ -1,6 +1,9 @@
+import re
+
 from django.test import TestCase
 from django.urls import reverse
 from django.contrib.auth import get_user_model
+from marketplace.models import ManufacturerProfile
 
 
 class AuthPresentationTests(TestCase):
@@ -82,6 +85,69 @@ class AuthPresentationTests(TestCase):
 
 
 class AccountMenuPresentationTests(TestCase):
+    def test_current_navigation_is_unique_and_covers_account_shortcuts(self):
+        client = self.client
+        buyer = get_user_model().objects.create_user(
+            username="aria-current-buyer",
+            password="StrongPass123!",
+            role="BUYER",
+        )
+        client.force_login(buyer)
+
+        for route in ("buyer_dashboard", "saved_listings", "password_change", "privacy_settings"):
+            with self.subTest(route=route):
+                response = client.get(reverse(route))
+                navigation = response.content.decode().split(
+                    '<nav id="site-navigation"', 1
+                )[1].split("</nav>", 1)[0]
+                current_items = re.findall(
+                    r'<a\b[^>]*aria-current="page"[^>]*>', navigation
+                )
+                self.assertEqual(len(current_items), 1)
+                if route == "saved_listings":
+                    self.assertIn(
+                        'class="account-menu-item account-menu-item-active"',
+                        navigation,
+                    )
+                if route == "password_change":
+                    self.assertRegex(navigation, r'Change password\s*</a>')
+
+        client.logout()
+        for route in ("login", "get_started"):
+            response = client.get(reverse(route))
+            navigation = response.content.decode().split(
+                '<nav id="site-navigation"', 1
+            )[1].split("</nav>", 1)[0]
+            self.assertEqual(
+                len(re.findall(r'<a\b[^>]*aria-current="page"[^>]*>', navigation)),
+                1,
+            )
+
+    def test_manufacturer_navigation_current_state_is_not_duplicated(self):
+        manufacturer = get_user_model().objects.create_user(
+            username="aria-current-maker",
+            password="StrongPass123!",
+            role="MANUFACTURER",
+        )
+        ManufacturerProfile.objects.create(
+            user=manufacturer,
+            business_name="ARIA Current Works",
+            city="Pune",
+            state="Maharashtra",
+        )
+        self.client.force_login(manufacturer)
+
+        for route in ("manufacturer_dashboard", "my_listings", "manufacturer_orders"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                navigation = response.content.decode().split(
+                    '<nav id="site-navigation"', 1
+                )[1].split("</nav>", 1)[0]
+                current_items = re.findall(
+                    r'<a\b[^>]*aria-current="page"[^>]*>', navigation
+                )
+                self.assertEqual(len(current_items), 1)
+
     def test_buyer_account_menu_shows_identity_role_and_buyer_destinations(self):
         user = get_user_model().objects.create_user(
             username="buyer-menu-user",

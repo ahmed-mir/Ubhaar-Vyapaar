@@ -1,4 +1,6 @@
 const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const nodePath = require("node:path");
 const { test, expect } = require("@playwright/test");
 const { login, logout, uniqueRunId, dismissCookieBanner } = require("./helpers");
 
@@ -12,21 +14,32 @@ function runLocalDjango(code) {
 }
 
 async function verifyResponsive(page, path, label) {
+  const screenshotDir = nodePath.join(process.cwd(), "phase8h-screenshots");
+  fs.mkdirSync(screenshotDir, { recursive: true });
   await page.goto(path);
   await expect(page.locator("h1")).toHaveCount(1);
+  const cookieConfirmation = page.locator("#cookie-preference-status");
+  if (await cookieConfirmation.isVisible()) {
+    await cookieConfirmation.getByRole("button", { name: /dismiss cookie confirmation/i }).click();
+  }
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
       `${label} at ${width}px`
     ).toBeLessThanOrEqual(width);
+    const screenshotName = label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    await page.screenshot({
+      path: nodePath.join(screenshotDir, `${screenshotName}-${width}.png`),
+      fullPage: true
+    });
   }
 }
 
 test.describe("authenticated Buyer and Manufacturer workflows", () => {
   test("local role fixtures show their orders, attention items, and permitted next actions", async ({ page }) => {
     test.skip(Boolean(process.env.UBHAAR_BASE_URL), "Workflow fixtures are created only in the local E2E database.");
-    test.setTimeout(180000);
+    test.setTimeout(600000);
 
     const suffix = uniqueRunId().replace(/[^a-z0-9]/gi, "").slice(-12).toLowerCase();
     const prefix = `uv-p8-${suffix}`;
@@ -60,7 +73,7 @@ ready_to_ship = Milestone.objects.create(order=quotation_order, title="Ready to 
 PaymentTransaction.objects.create(buyer=buyer, milestone=ready_to_ship, amount=Decimal("650.00"), provider=PaymentTransaction.Provider.RAZORPAY, provider_order_id=${JSON.stringify("test_order_" + suffix)}, provider_payment_id=${JSON.stringify("test_payment_" + suffix)}, status=PaymentTransaction.Status.CAPTURED, captured_at=timezone.now())
 
 from django.urls import reverse
-print(json.dumps({"buyer": buyer.username, "maker": maker_user.username, "profile": reverse("edit_business_profile"), "buyer_orders": reverse("buyer_orders"), "buyer_requests": reverse("my_quote_requests"), "manufacturer_orders": reverse("manufacturer_orders"), "listing": listing.title, "direct_order": direct_order.pk, "quotation_order": quotation_order.pk, "direct_order_path": reverse("order_detail", args=[direct_order.pk]), "quotation_order_path": reverse("order_detail", args=[quotation_order.pk]), "incoming_quote": incoming_quote.pk}))
+print(json.dumps({"buyer": buyer.username, "maker": maker_user.username, "profile": reverse("edit_business_profile"), "buyer_orders": reverse("buyer_orders"), "buyer_requests": reverse("my_quote_requests"), "manufacturer_orders": reverse("manufacturer_orders"), "my_listings": reverse("my_listings"), "saved_listings": reverse("saved_listings"), "notifications": reverse("notifications"), "listing": listing.title, "direct_order": direct_order.pk, "quotation_order": quotation_order.pk, "direct_order_path": reverse("order_detail", args=[direct_order.pk]), "quotation_order_path": reverse("order_detail", args=[quotation_order.pk]), "incoming_quote": incoming_quote.pk}))
 `);
     const fixture = JSON.parse(fixtureOutput.split(/\r?\n/).filter(Boolean).at(-1));
 
@@ -75,6 +88,9 @@ print(json.dumps({"buyer": buyer.username, "maker": maker_user.username, "profil
       await expect(page.getByRole("link", { name: /pay milestone|fund milestone \(demo\)/i }).first()).toBeVisible();
       await expect(page.getByText("Order type: Buy Now").first()).toBeVisible();
       await expect(page.getByRole("button", { name: /start milestone/i })).toHaveCount(0);
+      await verifyResponsive(page, "/buyer/dashboard/", "Buyer dashboard");
+      await verifyResponsive(page, fixture.saved_listings, "Buyer saved listings");
+      await verifyResponsive(page, fixture.notifications, "Buyer notifications");
 
       await page.goto(fixture.buyer_orders);
       await expect(page.getByText("Order type: Buy Now").first()).toBeVisible();
@@ -85,8 +101,6 @@ print(json.dumps({"buyer": buyer.username, "maker": maker_user.username, "profil
       await expect(page.getByText("Direct purchase", { exact: true })).toBeVisible();
       await expect(page.locator("#next-action-title")).toBeVisible();
       await verifyResponsive(page, fixture.direct_order_path, "Buyer order detail");
-
-      await verifyResponsive(page, "/buyer/dashboard/", "Buyer dashboard");
 
       await logout(page);
       await login(page, fixture.maker, password);
@@ -99,6 +113,9 @@ print(json.dumps({"buyer": buyer.username, "maker": maker_user.username, "profil
       await expect(page.getByRole("button", { name: /submit milestone .* for approval/i })).toBeVisible();
       await expect(page.getByRole("button", { name: /approve milestone/i })).toHaveCount(0);
       await expect(page.getByRole("link", { name: "Edit business profile" })).toHaveAttribute("href", fixture.profile);
+      await verifyResponsive(page, "/manufacturer/dashboard/", "Manufacturer dashboard");
+      await verifyResponsive(page, fixture.my_listings, "Manufacturer listings");
+      await verifyResponsive(page, fixture.notifications, "Manufacturer notifications");
 
       await page.goto(fixture.manufacturer_orders);
       await expect(page.getByText("Order type: Buy Now").first()).toBeVisible();
@@ -110,7 +127,6 @@ print(json.dumps({"buyer": buyer.username, "maker": maker_user.username, "profil
       await expect(page.getByRole("button", { name: /approve milestone/i })).toHaveCount(0);
       await verifyResponsive(page, fixture.quotation_order_path, "Manufacturer order detail");
 
-      await verifyResponsive(page, "/manufacturer/dashboard/", "Manufacturer dashboard");
     } finally {
       runLocalDjango(`
 from django.contrib.auth import get_user_model

@@ -8155,8 +8155,8 @@ summary:focus-visible {
     }
 
     .site-nav {
-        border-color: rgba(16, 47, 60, 0.12);
-        background: rgba(255, 255, 255, 0.98);
+        border-color: var(--color-border);
+        background: var(--color-surface);
     }
 
     .nav-group,

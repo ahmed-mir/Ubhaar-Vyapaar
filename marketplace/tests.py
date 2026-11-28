@@ -3904,6 +3904,28 @@ class LandingPageTests(TestCase):
         self.assertContains(response, 'loading="lazy" decoding="async"')
         self.assertNotContains(response, "Capacity listing 13")
 
+    def test_homepage_hero_is_capped_at_three_eligible_images(self):
+        categories = (
+            CapacityListing.Category.METAL,
+            CapacityListing.Category.PACKAGING,
+            CapacityListing.Category.PLASTICS,
+            CapacityListing.Category.WOOD,
+        )
+        for index, category in enumerate(categories, start=31):
+            self.make_listing(
+                index,
+                featured=True,
+                image=f"listings/hero-{index}.jpg",
+                category=category,
+            )
+
+        response = self.client.get(reverse("home"))
+        self.assertEqual(len(response.context["hero_listings"]), 3)
+        self.assertEqual(
+            response.content.decode().count('aria-label="View featured listing:'),
+            3,
+        )
+
     @patch("marketplace.templatetags.listing_media.listing_image_url")
     @patch("cloudinary.utils.cloudinary_url")
     def test_homepage_hero_cloudinary_images_keep_responsive_variants_and_priority(
