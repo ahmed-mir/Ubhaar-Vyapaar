@@ -61,6 +61,62 @@ test.describe("accessibility and keyboard UX", () => {
     await expect(confirmation).toBeHidden();
   });
 
+  test("first-visit cookie choices stay in flow without covering marketplace controls", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto("/marketplace/");
+
+    const consent = page.locator("[data-cookie-consent]");
+    await expect(consent).toBeVisible();
+    await expect(consent).toHaveClass(/cookie-consent--inline/);
+    expect(await consent.evaluate((element) => getComputedStyle(element).position)).toBe("static");
+
+    const overlapsContent = await page.evaluate(() => {
+      const banner = document.querySelector("[data-cookie-consent]").getBoundingClientRect();
+      const selectors = [
+        ".marketplace-heading",
+        ".marketplace-search-control button",
+        ".marketplace-category-shortcuts",
+        "#sort",
+        ".listing-spec-row"
+      ];
+      return selectors.some((selector) => {
+        const target = document.querySelector(selector);
+        if (!target) return false;
+        const rect = target.getBoundingClientRect();
+        return banner.left < rect.right && banner.right > rect.left && banner.top < rect.bottom && banner.bottom > rect.top;
+      });
+    });
+    expect(overlapsContent).toBe(false);
+
+    await page.goto("/");
+    await expect(page.locator("[data-cookie-consent]")).toBeVisible();
+    const overlapsHeroAction = await page.evaluate(() => {
+      const banner = document.querySelector("[data-cookie-consent]").getBoundingClientRect();
+      const action = document.querySelector(".landing-hero .button");
+      if (!action) return false;
+      const rect = action.getBoundingClientRect();
+      return banner.left < rect.right && banner.right > rect.left && banner.top < rect.bottom && banner.bottom > rect.top;
+    });
+    expect(overlapsHeroAction).toBe(false);
+  });
+
+  test("first-visit cookie choices do not cover signup password controls", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto("/accounts/register/");
+
+    const consent = page.locator("[data-cookie-consent]");
+    await expect(consent).toBeVisible();
+    const overlapsPasswordControls = await page.evaluate(() => {
+      const banner = document.querySelector("[data-cookie-consent]").getBoundingClientRect();
+      const targets = document.querySelectorAll(".password-visibility-toggle, .password-requirements, .auth-form button[type='submit']");
+      return [...targets].some((target) => {
+        const rect = target.getBoundingClientRect();
+        return banner.left < rect.right && banner.right > rect.left && banner.top < rect.bottom && banner.bottom > rect.top;
+      });
+    });
+    expect(overlapsPasswordControls).toBe(false);
+  });
+
   test("registration errors are associated with invalid fields", async ({ page }) => {
     await page.goto("/accounts/register/");
     await page.getByRole("button", { name: /create buyer account/i }).click();
@@ -118,6 +174,51 @@ test.describe("accessibility and keyboard UX", () => {
     });
     expect(results.ratio).toBeGreaterThanOrEqual(3);
     expect(results.linkDecoration).toContain("underline");
+
+    await page.goto("/marketplace/");
+    const placeholderRatio = await page.evaluate(() => {
+      const parse = (value) => value.match(/[\d.]+/g).slice(0, 3).map(Number);
+      const luminance = (rgb) => {
+        const values = rgb.map((channel) => {
+          const value = channel / 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        });
+        return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722;
+      };
+      const input = document.querySelector(".marketplace-search-control input");
+      const foreground = luminance(parse(getComputedStyle(input, "::placeholder").color));
+      const background = luminance(parse(getComputedStyle(input).backgroundColor));
+      return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+    });
+    expect(placeholderRatio).toBeGreaterThanOrEqual(4.5);
+
+    const mutedTextRatios = await page.evaluate(() => {
+      const parse = (value) => value.match(/[\d.]+/g).slice(0, 3).map(Number);
+      const luminance = (rgb) => {
+        const values = rgb.map((channel) => {
+          const value = channel / 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        });
+        return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722;
+      };
+      const backgroundFor = (element) => {
+        for (let current = element; current; current = current.parentElement) {
+          const color = getComputedStyle(current).backgroundColor;
+          if (color !== "transparent" && color !== "rgba(0, 0, 0, 0)") return color;
+        }
+        return getComputedStyle(document.body).backgroundColor;
+      };
+      return [".listing-spec-maker", ".listing-process", ".listing-spec-values dt"]
+        .map((selector) => document.querySelector(selector))
+        .filter(Boolean)
+        .map((element) => {
+          const foreground = luminance(parse(getComputedStyle(element).color));
+          const background = luminance(parse(backgroundFor(element)));
+          return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+        });
+    });
+    expect(mutedTextRatios.length).toBe(3);
+    for (const ratio of mutedTextRatios) expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 
   test("form focus, invalid, and disabled states remain visually distinct", async ({ page }) => {

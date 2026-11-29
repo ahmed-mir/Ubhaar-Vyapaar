@@ -566,6 +566,11 @@
 
             const authMain = document.querySelector(".auth-page-main");
             const authForm = authMain && authMain.querySelector("form.auth-form");
+            const mainContent = document.querySelector("#main-content");
+            if (consent && mainContent) {
+                mainContent.insertBefore(consent, mainContent.firstChild);
+                consent.classList.add("cookie-consent--inline");
+            }
             if (cookieStatus && authMain && authForm) {
                 authMain.insertBefore(cookieStatus, authForm);
                 cookieStatus.classList.add("cookie-preference-toast--inline");

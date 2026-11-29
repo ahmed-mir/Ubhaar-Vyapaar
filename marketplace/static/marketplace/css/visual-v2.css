@@ -719,6 +719,17 @@ a { color: var(--color-accent); }
     overflow-y: auto;
     overscroll-behavior: contain;
 }
+.cookie-consent--inline {
+    position: static;
+    inset: auto;
+    z-index: auto;
+    width: min(720px, 100%);
+    margin: 0 auto 18px;
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: auto;
+}
+.cookie-consent--inline .cookie-consent-panel { width: 100%; max-height: none; }
 .cookie-consent-panel {
     width: min(720px, 100%);
     max-height: inherit;
@@ -782,7 +793,7 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; }
     border-radius: var(--radius-sm);
     color: var(--color-text);
 }
-::placeholder { color: #79827d; opacity: 1; }
+::placeholder { color: var(--color-text-soft); opacity: 1; }
 .button { border-radius: var(--radius-sm); }
 .button-compact { min-height: 40px; }
 .button-danger { border-color: var(--color-danger); background: var(--color-danger); }
